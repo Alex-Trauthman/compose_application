@@ -1,6 +1,6 @@
 # Guia de Testes e Validação - Projeto SD
 
-Este documento descreve como validar o funcionamento do cluster de sistemas distribuídos, incluindo balanceamento de carga, replicação de banco de dados e tolerância a falhas.
+Este documento descreve como validar o funcionamento do cluster de sistemas distribuídos, incluindo balanceamento de carga, replicação de banco de dados e tolerância a falhas. É uma documentação gerada via IA mesmo, se quiser atualizar sinta-se livre.
 
 ## 1. Iniciando o Cluster
 

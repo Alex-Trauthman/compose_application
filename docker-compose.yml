@@ -1,0 +1,141 @@
+version: '3.8'
+
+services:
+  db-master:
+    image: postgres:15
+    container_name: db-master
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: sddb
+    networks:
+      - sd-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d sddb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - ./db/master/setup-master.sh:/docker-entrypoint-initdb.d/setup-master.sh
+
+  db-replica1:
+    image: postgres:15
+    container_name: db-replica1
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: sddb
+      PGDATA: /var/lib/postgresql/data/pgdata
+    depends_on:
+      db-master:
+        condition: service_healthy
+    networks:
+      - sd-network
+    entrypoint: ["/usr/local/bin/setup-replica.sh"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d sddb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - ./db/replica/setup-replica.sh:/usr/local/bin/setup-replica.sh
+
+  db-replica2:
+    image: postgres:15
+    container_name: db-replica2
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: sddb
+      PGDATA: /var/lib/postgresql/data/pgdata
+    depends_on:
+      db-master:
+        condition: service_healthy
+    networks:
+      - sd-network
+    entrypoint: ["/usr/local/bin/setup-replica.sh"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d sddb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - ./db/replica/setup-replica.sh:/usr/local/bin/setup-replica.sh
+
+  app1:
+    build: ./app
+    container_name: app1
+    environment:
+      MASTER_DATABASE_URL: postgresql://user:password@db-master:5432/sddb
+      REPLICA_DATABASE_URL: postgresql://user:password@db-replica1:5432/sddb
+      APP_ID: app1
+    depends_on:
+      db-master:
+        condition: service_healthy
+      db-replica1:
+        condition: service_healthy
+    networks:
+      - sd-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app2:
+    build: ./app
+    container_name: app2
+    environment:
+      MASTER_DATABASE_URL: postgresql://user:password@db-master:5432/sddb
+      REPLICA_DATABASE_URL: postgresql://user:password@db-replica2:5432/sddb
+      APP_ID: app2
+    depends_on:
+      db-master:
+        condition: service_healthy
+      db-replica2:
+        condition: service_healthy
+    networks:
+      - sd-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  nginx:
+    image: nginx:latest
+    container_name: nginx
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      app1:
+        condition: service_healthy
+      app2:
+        condition: service_healthy
+    networks:
+      - sd-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  locust:
+    image: locustio/locust
+    container_name: locust
+    ports:
+      - "8089:8089"
+    volumes:
+      - ./locust:/mnt/locust
+    command: -f /mnt/locust/locustfile.py
+    depends_on:
+      nginx:
+        condition: service_healthy
+    networks:
+      - sd-network
+
+networks:
+  sd-network:
+    driver: bridge

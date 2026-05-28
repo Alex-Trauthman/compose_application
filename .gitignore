@@ -1,3 +1,8 @@
 docs/
 photos/
 !photos/20*
+*.md 
+!README.md
+
+.sdenv
+.watcher_state/

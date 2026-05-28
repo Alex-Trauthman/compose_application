@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SD - Cenário 02</title>
+  <link rel="stylesheet" href="/static/styles.css?v=3">
+  <script src="/static/script.js?v=3" defer></script>
+</head>
+
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Sistemas Distribuídos - Unitins</h1>
+      <p>Cenário 02: Alta Disponibilidade & Replicação</p>
+      <div class="status-badge">Instância Ativa: {{ app_id }}</div>
+    </div>
+
+    <div class="grid-layout">
+      <!-- Coluna da Esquerda: Apenas Status do Cluster -->
+      <div class="flat-container">
+        <h3>
+          Status do Cluster
+          <button class="btn-reload" id="reload-btn">🔄 Recarregar</button>
+        </h3>
+        <div class="status-grid">
+          <!-- App 1 -->
+          <div class="status-item">
+            <div class="status-name">
+              <span class="status-indicator offline" id="app1-indicator"></span>
+              app1
+            </div>
+            <div>
+              <span class="status-badge-small offline" id="app1-badge">OFFLINE</span>
+              <span class="status-value" id="app1-reqs" style="margin-left: 5px;">-</span>
+            </div>
+          </div>
+
+          <!-- App 2 -->
+          <div class="status-item">
+            <div class="status-name">
+              <span class="status-indicator offline" id="app2-indicator"></span>
+              app2
+            </div>
+            <div>
+              <span class="status-badge-small offline" id="app2-badge">OFFLINE</span>
+              <span class="status-value" id="app2-reqs" style="margin-left: 5px;">-</span>
+            </div>
+          </div>
+
+          <!-- db-master -->
+          <div class="status-item">
+            <div class="status-name">
+              <span class="status-indicator offline" id="db-master-indicator"></span>
+              db-master
+            </div>
+            <div>
+              <span class="status-badge-small offline" id="db-master-badge">OFFLINE</span>
+            </div>
+          </div>
+          <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: -10px; padding-left: 20px;"
+            id="db-master-details">
+            -
+          </div>
+
+          <!-- db-replica1 -->
+          <div class="status-item">
+            <div class="status-name">
+              <span class="status-indicator offline" id="db-replica1-indicator"></span>
+              db-replica1
+            </div>
+            <div>
+              <span class="status-badge-small offline" id="db-replica1-badge">OFFLINE</span>
+            </div>
+          </div>
+          <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: -10px; padding-left: 20px;"
+            id="db-replica1-details">
+            -
+          </div>
+
+          <!-- db-failover -->
+          <div class="status-item">
+            <div class="status-name">
+              <span class="status-indicator offline" id="db-failover-indicator"></span>
+              db-failover
+            </div>
+            <div>
+              <span class="status-badge-small offline" id="db-failover-badge">OFFLINE</span>
+            </div>
+          </div>
+          <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: -10px; padding-left: 20px;"
+            id="db-failover-details">
+            -
+          </div>
+        </div>
+      </div>
+
+      <!-- Coluna da Direita: Nova Entrada (Flat) e Registros Públicos (Card) -->
+      <div style="display: flex; flex-direction: column; gap: 20px;">
+        <div class="flat-container">
+          <h3>Nova Entrada (Escrita via Master)</h3>
+          <form action="/web/add" method="post">
+            <div class="form-group">
+              <label>Seu Nome:</label>
+              <input type="text" name="nome" placeholder="Digite seu nome..." required>
+            </div>
+            <div class="form-group">
+              <label>Mensagem:</label>
+              <textarea name="data" rows="2" placeholder="Digite sua mensagem..." required></textarea>
+            </div>
+            <div class="checkbox-group">
+              <input type="checkbox" name="aceita_compartilhar" value="true" id="privacy" checked>
+              <label for="privacy" style="font-weight: normal; margin: 0; cursor: pointer;">Aceito compartilhar meu nome
+                publicamente</label>
+            </div>
+            <button type="submit">Gravar Dados</button>
+          </form>
+        </div>
+
+        <div class="card" style="display: flex; flex-direction: column;">
+          <h3>Registros Públicos (Leitura via Réplica)</h3>
+          <div id="logs-container" style="flex-grow: 1; min-height: 250px;">
+            <p>Carregando registros...</p>
+          </div>
+
+          <div class="pagination-controls">
+            <button class="pagination-btn" id="prev-btn" disabled>&lt; Anterior</button>
+            <span id="page-num" style="font-size: 0.85rem; color: var(--text-muted); font-weight: bold;">Página 1 de
+              1</span>
+            <button class="pagination-btn" id="next-btn" disabled>Próxima &gt;</button>
+          </div>
+
+          <p style="font-size: 0.75rem; color: #94a3b8; margin-top: 20px;">
+            * Apenas registros com permissão de compartilhamento são exibidos.
+          </p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <footer class="main-footer">
+    <p>Ambiente: Docker Cluster | Load Balancer: Nginx</p>
+    <p><a href="https://github.com/Alex-Trauthman/compose_application" target="_blank" rel="noopener noreferrer">Código Fonte: https://github.com/Alex-Trauthman/compose_application</a></p>
+  </footer>
+</body>
+
+</html>

@@ -1,15 +1,15 @@
-version: '3.8'
-
 services:
   db-master:
     image: postgres:15
     container_name: db-master
+    mem_limit: 200m
     environment:
       POSTGRES_USER: user
       POSTGRES_PASSWORD: password
       POSTGRES_DB: sddb
     networks:
-      - sd-network
+      sd-network:
+        ipv4_address: 172.18.0.2
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U user -d sddb"]
       interval: 10s
@@ -21,6 +21,8 @@ services:
   db-replica1:
     image: postgres:15
     container_name: db-replica1
+    restart: unless-stopped
+    mem_limit: 200m
     environment:
       POSTGRES_USER: user
       POSTGRES_PASSWORD: password
@@ -28,9 +30,10 @@ services:
       PGDATA: /var/lib/postgresql/data/pgdata
     depends_on:
       db-master:
-        condition: service_healthy
+        condition: service_started
     networks:
-      - sd-network
+      sd-network:
+        ipv4_address: 172.18.0.3
     entrypoint: ["/usr/local/bin/setup-replica.sh"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U user -d sddb"]
@@ -40,44 +43,47 @@ services:
     volumes:
       - ./db/replica/setup-replica.sh:/usr/local/bin/setup-replica.sh
 
-  db-replica2:
+  db-failover:
     image: postgres:15
-    container_name: db-replica2
+    container_name: db-failover
+    restart: unless-stopped
+    mem_limit: 200m
     environment:
       POSTGRES_USER: user
       POSTGRES_PASSWORD: password
       POSTGRES_DB: sddb
       PGDATA: /var/lib/postgresql/data/pgdata
+      REPLICATION_UPSTREAM_HOST: db-replica1
     depends_on:
-      db-master:
-        condition: service_healthy
+      db-replica1:
+        condition: service_started
     networks:
-      - sd-network
+      sd-network:
+        ipv4_address: 172.18.0.4
     entrypoint: ["/usr/local/bin/setup-replica.sh"]
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U user -d sddb"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
     volumes:
       - ./db/replica/setup-replica.sh:/usr/local/bin/setup-replica.sh
 
   app1:
     build: ./app
     container_name: app1
+    restart: unless-stopped
+    mem_limit: 800m
     environment:
-      MASTER_DATABASE_URL: postgresql://user:password@db-master:5432/sddb
-      REPLICA_DATABASE_URL: postgresql://user:password@db-replica1:5432/sddb
+      MASTER_DATABASE_URL: postgresql://user:password@172.18.0.2:5432/sddb
+      REPLICA_DATABASE_URL: postgresql://user:password@172.18.0.3:5432/sddb
+      FAILOVER_DATABASE_URL: postgresql://user:password@172.18.0.4:5432/sddb
       APP_ID: app1
     depends_on:
       db-master:
-        condition: service_healthy
+        condition: service_started
       db-replica1:
-        condition: service_healthy
+        condition: service_started
     networks:
-      - sd-network
+      sd-network:
+        ipv4_address: 172.18.0.5
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -85,19 +91,23 @@ services:
   app2:
     build: ./app
     container_name: app2
+    restart: unless-stopped
+    mem_limit: 800m
     environment:
-      MASTER_DATABASE_URL: postgresql://user:password@db-master:5432/sddb
-      REPLICA_DATABASE_URL: postgresql://user:password@db-replica2:5432/sddb
+      MASTER_DATABASE_URL: postgresql://user:password@172.18.0.2:5432/sddb
+      REPLICA_DATABASE_URL: postgresql://user:password@172.18.0.3:5432/sddb
+      FAILOVER_DATABASE_URL: postgresql://user:password@172.18.0.4:5432/sddb
       APP_ID: app2
     depends_on:
       db-master:
-        condition: service_healthy
-      db-replica2:
-        condition: service_healthy
+        condition: service_started
+      db-replica1:
+        condition: service_started
     networks:
-      - sd-network
+      sd-network:
+        ipv4_address: 172.18.0.6
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -105,6 +115,8 @@ services:
   nginx:
     image: nginx:latest
     container_name: nginx
+    restart: unless-stopped
+    mem_limit: 200m
     ports:
       - "80:80"
     volumes:
@@ -115,7 +127,8 @@ services:
       app2:
         condition: service_healthy
     networks:
-      - sd-network
+      sd-network:
+        ipv4_address: 172.18.0.7
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost/ || exit 1"]
       interval: 10s
@@ -125,6 +138,7 @@ services:
   locust:
     image: locustio/locust
     container_name: locust
+    mem_limit: 200m
     ports:
       - "8089:8089"
     volumes:
@@ -134,8 +148,27 @@ services:
       nginx:
         condition: service_healthy
     networks:
-      - sd-network
+      sd-network:
+        ipv4_address: 172.18.0.8
+
+  health-recovery:
+    image: docker:cli
+    container_name: health-recovery
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./health_recovery.sh:/usr/local/bin/health_recovery.sh
+    entrypoint: ["/bin/sh", "/usr/local/bin/health_recovery.sh"]
+    depends_on:
+      - app1
+      - app2
+      - db-master
+      - db-replica1
+      - db-failover
 
 networks:
   sd-network:
     driver: bridge
+    ipam:
+      config:
+        - subnet: 172.18.0.0/24

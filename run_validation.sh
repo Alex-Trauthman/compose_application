@@ -9,7 +9,7 @@ echo -e "${GREEN}Iniciando validação do sistema...${NC}"
 
 # 1. Verificar se os containers estão rodando
 echo -e "\n--- Verificando Containers ---"
-containers=("nginx" "app1" "app2" "db-master" "db-replica1" "db-replica2")
+containers=("nginx" "app1" "app2" "db-master" "db-replica1" "db-failover")
 for c in "${containers[@]}"; do
     if [ "$(docker inspect -f '{{.State.Running}}' $c 2>/dev/null)" == "true" ]; then
         echo -e "$c: ${GREEN}RUNNING${NC}"
@@ -27,7 +27,7 @@ done
 
 # 3. Testar Escrita (POST)
 echo -e "\n--- Testando Escrita (POST /dados) ---"
-post_resp=$(curl -s -X POST http://localhost/dados -H "Content-Type: application/json" -d '{"data": "Validacao Automatica"}')
+post_resp=$(curl -s -X POST http://localhost/dados -H "Content-Type: application/json" -d '{"nome": "Validador", "data": "Validacao Automatica", "aceita_compartilhar": true}')
 echo "Resposta POST: $post_resp"
 
 # 4. Testar Leitura (GET)

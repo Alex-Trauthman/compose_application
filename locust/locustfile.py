@@ -20,8 +20,12 @@ class SDUser(HttpUser):
     @task(1)
     def post_dados(self):
         """Simulates users writing data to the master."""
+        nome_aleatorio = random.choice(["Alex", "Leonardo", "Mailson", "Unitins", "Bot-Test"])
+        compartilhar = random.choice([True, False])
         payload = {
-            "data": f"Teste de carga - {random.randint(1000, 9999)}"
+            "nome": nome_aleatorio,
+            "data": f"Mensagem de teste de carga - {random.randint(1000, 9999)}",
+            "aceita_compartilhar": compartilhar
         }
         with self.client.post("/dados", json=payload, catch_response=True) as response:
             if response.status_code == 200:
